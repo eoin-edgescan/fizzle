@@ -50,8 +50,8 @@ the Weasel scan and its corresponding Edgescan asset context.
 | Import lifetime | Weasel polling starts while crawling/scanning is in progress and remains active until the Fizzle engagement is closed, even after Weasel reports completion. |
 | Data home | One isolated SQLite + FTS5 database per engagement. Edgescan/Weasel observations and agent evidence are stored with explicit provenance. |
 | Agent data interface | The RAG MCP is the only agent-facing interface to source data. It proxies and persists any live Weasel hydration. |
-| Active testing | Agents may use `curl`. A Claude hook enforces Weasel's authorized host/path scope, allowed HTTP methods, and throttle before a request is sent. |
-| Active-test authentication | Deferred. Fizzle does not supply or retrieve credentials for agent requests in the current phase. |
+| Active testing | Phase 1: agents use `curl`, with a Claude hook enforcing Weasel's authorized host/path scope, allowed HTTP methods, and throttle before a request is sent. Phase 2 upgrades this to the `weasel_request` MCP tool (server-side scope enforcement + authenticated testing) — see [`2026-07-10-weasel-request-mcp-tool-design.md`](2026-07-10-weasel-request-mcp-tool-design.md). |
+| Active-test authentication | Deferred in phase 1 (Fizzle does not supply or retrieve credentials for agent requests). Revisited in phase 2 when `weasel_request` supplies an authenticated session via Weasel's middleware. |
 | Edgescan role | Read-only, one-time seed at engagement start. |
 | Confirmation | A finding is confirmed when an agent successfully reproduces it. Downstream human approval is handled through a separate interface and is out of scope here. |
 | Write-back target | Weasel only (not Edgescan), implemented in phase 2. Existing findings are linked and enriched rather than duplicated. |
