@@ -1,0 +1,16 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Standalone stdio MCP server fronting a Fizzle engagement RAG store (spec §3, §6).
+# The harness itself uses the in-process Mcp::RagAgentClient; this is for running
+# and inspecting the RAG's MCP interface on its own.
+# Usage: bin/fizzle-rag-mcp [engagement_db_path]
+$LOAD_PATH.unshift File.expand_path("../lib", __dir__)
+
+require "mcp"
+require "rag/engagement_store"
+require "mcp/rag_server"
+
+path = ARGV[0] || ENV["FIZZLE_ENGAGEMENT_DB"] || ":memory:"
+server = Mcp::RagServer.build(Rag::EngagementStore.new(path))
+MCP::Server::Transports::StdioTransport.new(server).open

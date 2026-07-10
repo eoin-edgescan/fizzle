@@ -111,6 +111,24 @@ module Rag
         content_type: row[9], text: row[10], observed_at: row[11] }
     end
 
+    # Fill in content fetched on demand (seam ③ live hydration). Only non-nil
+    # arguments overwrite; a text change reindexes FTS so it becomes searchable.
+    def merge_observation_content(id, text: nil, content_type: nil, status: nil)
+      current = get_observation(id)
+      return nil unless current
+
+      new_text = text.nil? ? current[:text] : text
+      @db.execute(
+        "UPDATE observation SET text = ?, content_type = ?, status = ? WHERE id = ?",
+        [new_text,
+         content_type.nil? ? current[:content_type] : content_type,
+         status.nil? ? current[:status] : status,
+         id]
+      )
+      reindex_observation(id, new_text)
+      get_observation(id)
+    end
+
     # --- agent records + citation edge ------------------------------------
 
     def write_record(kind:, producer:, body:, cites_observations: [], cites_records: [])
