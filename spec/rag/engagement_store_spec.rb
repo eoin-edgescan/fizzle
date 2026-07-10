@@ -195,3 +195,26 @@ RSpec.describe Rag::EngagementStore, "source findings and links" do
     expect { store.link_finding(record_id: record) }.to raise_error(ArgumentError)
   end
 end
+
+RSpec.describe Rag::EngagementStore, "cursors and seed state" do
+  subject(:store) { described_class.new }
+  before { store.create_engagement(scan_id: "scan-1") }
+
+  it "starts with no cursor and advances it" do
+    expect(store.last_cursor("weasel")).to be_nil
+
+    store.commit_cursor("weasel", "c1")
+    store.commit_cursor("weasel", "c2")
+
+    expect(store.last_cursor("weasel")).to eq("c2")
+  end
+
+  it "tracks seed completion per source" do
+    expect(store.seed_complete?("edgescan")).to be(false)
+
+    store.mark_seed_complete("edgescan")
+
+    expect(store.seed_complete?("edgescan")).to be(true)
+    expect(store.seed_complete?("weasel")).to be(false)
+  end
+end

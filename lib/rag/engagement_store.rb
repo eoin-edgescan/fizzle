@@ -129,6 +129,30 @@ module Rag
       get_observation(id)
     end
 
+    # --- ingestion cursor + seed state ------------------------------------
+
+    def last_cursor(source)
+      @db.get_first_value("SELECT cursor FROM ingestion_cursor WHERE source = ?", [source])
+    end
+
+    def commit_cursor(source, cursor)
+      upsert_cursor_row(source) do
+        @db.execute("UPDATE ingestion_cursor SET cursor = ?, updated_at = ? WHERE source = ?",
+                    [cursor, now_iso, source])
+      end
+    end
+
+    def seed_complete?(source)
+      @db.get_first_value("SELECT seed_complete FROM ingestion_cursor WHERE source = ?", [source]).to_i == 1
+    end
+
+    def mark_seed_complete(source)
+      upsert_cursor_row(source) do
+        @db.execute("UPDATE ingestion_cursor SET seed_complete = 1, updated_at = ? WHERE source = ?",
+                    [now_iso, source])
+      end
+    end
+
     # --- agent records + citation edge ------------------------------------
 
     def write_record(kind:, producer:, body:, cites_observations: [], cites_records: [])
@@ -257,6 +281,17 @@ module Rag
       %("#{query.to_s.gsub('"', '""')}")
     end
 
+    def now_iso
+      Time.now.utc.iso8601
+    end
+
+    def upsert_cursor_row(source)
+      unless @db.get_first_value("SELECT 1 FROM ingestion_cursor WHERE source = ?", [source])
+        @db.execute("INSERT INTO ingestion_cursor (source, updated_at) VALUES (?, ?)", [source, now_iso])
+      end
+      yield
+    end
+
     def reindex_observation(id, text)
       @db.execute("DELETE FROM observation_fts WHERE rowid = ?", [id])
       @db.execute("INSERT INTO observation_fts (rowid, text) VALUES (?, ?)", [id, text.to_s]) if text
@@ -321,6 +356,12 @@ module Rag
           record_id               INTEGER NOT NULL REFERENCES rag_record(id),
           weasel_vulnerability_id TEXT,
           external_finding_id     TEXT
+        );
+        CREATE TABLE IF NOT EXISTS ingestion_cursor (
+          source        TEXT PRIMARY KEY,
+          cursor        TEXT,
+          seed_complete INTEGER NOT NULL DEFAULT 0,
+          updated_at    TEXT
         );
         CREATE VIRTUAL TABLE IF NOT EXISTS observation_fts USING fts5(text);
         CREATE VIRTUAL TABLE IF NOT EXISTS record_fts USING fts5(body);
