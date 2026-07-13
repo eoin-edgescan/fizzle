@@ -60,3 +60,7 @@ end
 gem "anthropic", "~> 1.55"
 gem "mcp", "~> 0.23"
 gem "rspec-rails", "~> 8.0", groups: %i[development test]
+
+gem "redcarpet", "~> 3.6"
+gem "prawn", "~> 2.4"
+gem "matrix"
