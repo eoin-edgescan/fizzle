@@ -39,4 +39,17 @@ RSpec.describe Engagements::Runner do
     expect(engagement.agent_runs.pluck(:role)).to include("planner", "recon", "finalise")
     expect(store.search("IDOR").map { |r| r[:entity] }).to include("record")
   end
+
+  it "generates a report pdf on success" do
+    seeder = double(seed: :seeded)
+    importer = double(import_available: 1)
+
+    described_class.new(engagement: engagement, llm: llm, store: store,
+                        seeder: seeder, importer: importer, scope_policy: scope).call
+
+    expect(engagement.reload.report_pdf_path).to be_present
+    expect(File.exist?(engagement.report_pdf_path)).to be(true)
+  ensure
+    FileUtils.rm_f(engagement.reload.report_pdf_path) if engagement.reload.report_pdf_path
+  end
 end

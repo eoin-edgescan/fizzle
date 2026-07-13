@@ -24,6 +24,7 @@ module Engagements
       run_agent("recon", :recon, active_testing: !@requester.nil?)
       report = run_agent("finalise", :finalise, active_testing: false)
       @engagement.update!(status: "completed", report_html: report.text)
+      generate_pdf(report.text)
       @engagement
     rescue StandardError
       @engagement.update!(status: "failed")
@@ -48,6 +49,16 @@ module Engagements
                                   tools: Agents::ToolExecutor.tool_specs(active_testing: active_testing))
       complete_run(run, result)
       result
+    end
+
+    # A PDF hiccup must never lose the report or fail the engagement.
+    def generate_pdf(markdown)
+      return if markdown.to_s.empty?
+
+      path = Reports::Pdf.generate(engagement: @engagement, markdown: markdown)
+      @engagement.update!(report_pdf_path: path)
+    rescue StandardError => e
+      Rails.logger.error("[fizzle] PDF generation failed for engagement #{@engagement.id}: #{e.class}: #{e.message}")
     end
 
     def create_run(role)
