@@ -24,6 +24,7 @@
   </head>
 
   <body>
-    <%= yield %>
+    <header class="topbar"><%= link_to "Fizzle", root_path, class: "brand" %></header>
+    <main class="wrap"><%= yield %></main>
   </body>
 </html>

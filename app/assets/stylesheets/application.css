@@ -8,3 +8,23 @@
  *
  * Consider organizing styles into separate files for maintainability.
  */
+
+:root { --ink:#24292f; --muted:#6a737d; --accent:#1f6feb; --line:#e1e4e8; --bg:#f6f8fa; }
+* { box-sizing: border-box; }
+body { margin:0; font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+.topbar { padding:12px 20px; border-bottom:1px solid var(--line); background:#fff; }
+.brand { font-weight:700; color:var(--accent); text-decoration:none; }
+.wrap { max-width:900px; margin:24px auto; padding:0 20px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; margin:12px 0; }
+.btn { display:inline-block; background:var(--accent); color:#fff; padding:8px 14px; border:0;
+  border-radius:6px; text-decoration:none; cursor:pointer; }
+.sub, .muted, .hint { color:var(--muted); }
+.badge { font-size:12px; padding:2px 8px; border-radius:999px; background:var(--line); }
+.badge.running { background:#fff3cd; } .badge.completed { background:#d4f7dc; } .badge.failed { background:#ffd7d5; }
+.section-label { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-top:10px; }
+.block { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px; white-space:pre-wrap; overflow-x:auto; }
+.event { display:flex; gap:8px; padding:3px 0; font-size:13px; }
+.event .tag { color:var(--accent); } .event .detail { color:var(--muted); }
+.list { list-style:none; padding:0; } .list li { padding:6px 0; border-bottom:1px solid var(--line); }
+label { display:block; margin-top:10px; font-weight:600; }
+input, textarea { width:100%; padding:8px; margin-top:4px; border:1px solid var(--line); border-radius:6px; }

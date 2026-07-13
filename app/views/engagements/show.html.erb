@@ -1,0 +1,14 @@
+<% content_for :title, "Engagement ##{@engagement.id} — Fizzle" %>
+<%= turbo_stream_from @engagement %>
+
+<h1>Engagement #<%= @engagement.id %>
+  <span id="engagement_status" class="badge <%= @engagement.status %>"><%= @engagement.status %></span>
+</h1>
+<p class="sub"><strong>Target:</strong> <%= @engagement.target %> · scan <%= @engagement.scan_id %>
+  · <%= @engagement.objective %></p>
+
+<h2>Agents</h2>
+<div id="agent_runs"><%= render @engagement.agent_runs.order(:id) %></div>
+
+<h2>Report</h2>
+<%= render "engagements/report", engagement: @engagement %>

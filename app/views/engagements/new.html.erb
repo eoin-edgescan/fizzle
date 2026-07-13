@@ -1,0 +1,17 @@
+<% content_for :title, "New engagement — Fizzle" %>
+<h1>Start an engagement</h1>
+<p class="sub">A team of Claude agents will work the target's Weasel scan. You'll watch every
+prompt, reasoning step, and MCP call as it fires.</p>
+
+<%= form_with model: @engagement, class: "card" do |f| %>
+  <% if @engagement.errors.any? %>
+    <p class="badge failed"><%= @engagement.errors.full_messages.to_sentence %></p>
+  <% end %>
+  <%= f.label :scan_id, "Weasel scan id" %>
+  <%= f.text_field :scan_id %>
+  <%= f.label :target, "Target" %>
+  <%= f.text_field :target %>
+  <%= f.label :objective, "Objective" %>
+  <%= f.text_area :objective, placeholder: "find IDOR" %>
+  <%= f.submit "Run engagement", class: "btn" %>
+<% end %>
