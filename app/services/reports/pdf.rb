@@ -42,7 +42,8 @@ module Reports
         line = raw.chomp
         if (m = line.match(/\A(\#{1,3})\s+(.*)/))
           pdf.move_down 8
-          pdf.text escape(m[2]), size: { 1 => 15, 2 => 13, 3 => 11 }.fetch(m[1].length, 11), style: :bold
+          pdf.text escape(m[2]), size: { 1 => 15, 2 => 13, 3 => 11 }.fetch(m[1].length, 11),
+                                 style: :bold, inline_format: true
         elsif line.strip.start_with?("- ", "* ")
           pdf.indent(12) { pdf.text "• #{escape(line.strip[2..])}", inline_format: true }
         elsif line.strip.empty?

@@ -29,6 +29,10 @@ module Engagements
       store.create_engagement(scan_id: engagement.scan_id)
       scope = Ingestion::ScopePolicy.new(prefixes: [engagement.target])
       base_url = ENV.fetch("WEASEL_BASE_URL")
+      # `requester:` is intentionally omitted in this slice: agent active testing
+      # (the lib/http outbound guard + requester) is deferred to the production-ports
+      # plan. Recon therefore reasons over the ingested snapshot only, and the
+      # http_request tool is not offered. Wire a Http::Requester here to enable it.
       Runner.new(
         engagement: engagement, llm: Llm::Client.new, store: store, scope_policy: scope,
         seeder: Ingestion::EdgescanSeeder.new(store: store, client: edgescan_client, scope_policy: scope),

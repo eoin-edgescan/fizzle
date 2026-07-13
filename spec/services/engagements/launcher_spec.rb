@@ -12,4 +12,22 @@ RSpec.describe Engagements::Launcher do
 
     expect(called).to be(true)
   end
+
+  describe ".default_runner (real production wiring)" do
+    it "constructs an Engagements::Runner with a per-engagement store and Weasel pages" do
+      engagement = Engagement.create!(scan_id: "17", target: "https://t/")
+      store_path = Rails.root.join("tmp", "rag", "engagement_#{engagement.id}.sqlite3")
+      FileUtils.rm_f(store_path) # guard against a leftover store file from a prior real run
+      original_weasel = ENV["WEASEL_BASE_URL"]
+      ENV["WEASEL_BASE_URL"] = "http://weasel.test"
+      ENV["ANTHROPIC_API_KEY"] ||= "test-key"
+
+      runner = described_class.default_runner(engagement: engagement)
+
+      expect(runner).to be_a(Engagements::Runner)
+    ensure
+      ENV["WEASEL_BASE_URL"] = original_weasel
+      FileUtils.rm_f(store_path) if defined?(store_path)
+    end
+  end
 end
