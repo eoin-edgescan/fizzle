@@ -77,11 +77,11 @@ module Agents
 
     def http_request(input, id)
       unless @requester
-        emit("hook_fire", "http_request blocked (active testing disabled)")
+        emit("http_request", "http_request blocked (active testing disabled)")
         return JSON.generate(blocked: true, reason: "active_testing_disabled")
       end
       result = @requester.request(method: input["method"], url: input["url"], source_id: "areq-#{id}")
-      emit("hook_fire", "http_request #{input['method']} #{input['url']} -> #{result[:blocked] ? "blocked" : result[:status]}")
+      emit("http_request", "http_request #{input['method']} #{input['url']} -> #{result[:blocked] ? "blocked" : result[:status]}")
       JSON.generate(result)
     end
 

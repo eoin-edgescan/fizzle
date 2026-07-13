@@ -37,5 +37,6 @@ RSpec.describe Agents::ToolExecutor do
     out = executor.call(name: "http_request", input: { "method" => "GET", "url" => "http://t/" }, id: "3")
 
     expect(JSON.parse(out)).to include("blocked" => true)
+    expect(events).to include(["hook_fire", "http_request"])
   end
 end
