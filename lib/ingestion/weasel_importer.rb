@@ -37,6 +37,8 @@ module Ingestion
 
     # Surface records become canonical surfaces + observations; finding records
     # (Weasel vulnerabilities) become source findings so agents enrich them.
+    # A single record that cannot be processed (e.g. an unparseable URL) is
+    # logged and skipped rather than aborting the whole import batch.
     def ingest(record)
       r = record.transform_keys(&:to_sym)
       if r[:type].to_s == "finding"
@@ -47,6 +49,8 @@ module Ingestion
       else
         Normalizer.normalize(store: @store, record: r, scope_policy: @scope)
       end
+    rescue StandardError => e
+      warn "[ingestion] skipped record #{r&.dig(:source_id).inspect}: #{e.class}: #{e.message}"
     end
   end
 end

@@ -42,4 +42,11 @@ RSpec.describe Ingestion::RouteDeriver do
 
     expect(a).to eq(b)
   end
+
+  it "tolerates an unencoded space in the path by escaping it" do
+    result = derive("http://ex.com/files/Copy of tempfile.php")
+
+    expect(result[:canonical_url]).to eq("http://ex.com/files/Copy%20of%20tempfile.php")
+    expect(result[:route_pattern]).to eq("ex.com/files/Copy%20of%20tempfile.php")
+  end
 end

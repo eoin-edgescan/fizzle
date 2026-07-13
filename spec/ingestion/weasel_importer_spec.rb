@@ -59,6 +59,21 @@ RSpec.describe Ingestion::WeaselImporter do
     expect(store.search("sql_injection")).to eq([]) # findings are not indexed as observations
   end
 
+  it "skips a record it cannot normalize instead of aborting the batch" do
+    pages = FakePages.new(
+      nil => { records: [rec("r1", "http://target.example/ok"),
+                         { source: "weasel", source_type: "Request", source_id: "bad",
+                           source_revision: 1, method: "GET", url: nil }],
+               next_cursor: "c1" },
+      "c1" => { records: [], next_cursor: "c1" }
+    )
+    importer = described_class.new(store: store, pages: pages, scope_policy: scope)
+
+    expect { importer.import_available }.to output(/skipp/i).to_stderr
+    expect(store.get_observation(1)[:source_id]).to eq("r1")
+    expect(store.instance_variable_get(:@db).get_first_value("SELECT COUNT(*) FROM observation")).to eq(1)
+  end
+
   it "is replay-safe: re-importing the same pages adds no duplicate observations" do
     pages = FakePages.new(
       nil => { records: [rec("r1", "http://target.example/a")], next_cursor: "c1" },
