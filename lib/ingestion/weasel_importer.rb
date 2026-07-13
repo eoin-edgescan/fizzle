@@ -23,7 +23,7 @@ module Ingestion
         cursor = @store.last_cursor(SOURCE)
         page = @pages.fetch(cursor: cursor, limit: limit).transform_keys(&:to_sym)
         records = page[:records] || []
-        records.each { |r| Normalizer.normalize(store: @store, record: r, scope_policy: @scope) }
+        records.each { |r| ingest(r) }
         next_cursor = page[:next_cursor]
         @store.commit_cursor(SOURCE, next_cursor)
         @on_batch&.call(count: records.size, cursor: next_cursor)
@@ -31,6 +31,22 @@ module Ingestion
         break if next_cursor == cursor
       end
       processed
+    end
+
+    private
+
+    # Surface records become canonical surfaces + observations; finding records
+    # (Weasel vulnerabilities) become source findings so agents enrich them.
+    def ingest(record)
+      r = record.transform_keys(&:to_sym)
+      if r[:type].to_s == "finding"
+        @store.import_source_finding(
+          source: r.fetch(:source), source_type: r.fetch(:source_type), source_id: r.fetch(:source_id),
+          definition: r[:definition], state: r[:state]
+        )
+      else
+        Normalizer.normalize(store: @store, record: r, scope_policy: @scope)
+      end
     end
   end
 end

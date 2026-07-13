@@ -19,8 +19,13 @@ RSpec.describe Ingestion::WeaselImporter do
   end
 
   def rec(id, url)
-    { source: "weasel", source_type: "Request", source_id: id, source_revision: 1,
+    { type: "surface", source: "weasel", source_type: "Request", source_id: id, source_revision: 1,
       method: "GET", url: url }
+  end
+
+  def finding(id, definition)
+    { type: "finding", source: "weasel", source_type: "Vulnerability", source_id: id,
+      source_revision: 1, definition: definition, state: "open" }
   end
 
   it "imports two pages and advances the cursor" do
@@ -38,6 +43,20 @@ RSpec.describe Ingestion::WeaselImporter do
     expect(processed).to eq(3)
     expect(store.last_cursor("weasel")).to eq("c2")
     expect(batches).to eq([[1, "c1"], [1, "c2"], [0, "c2"]])
+  end
+
+  it "routes finding records to source findings, and surfaces to observations" do
+    pages = FakePages.new(
+      nil => { records: [rec("r1", "http://target.example/a"), finding("v1", "sql_injection")],
+               next_cursor: "c1" },
+      "c1" => { records: [], next_cursor: "c1" }
+    )
+
+    described_class.new(store: store, pages: pages, scope_policy: scope).import_available
+
+    expect(store.source_finding_count).to eq(1)
+    expect(store.surface_count).to eq(1)
+    expect(store.search("sql_injection")).to eq([]) # findings are not indexed as observations
   end
 
   it "is replay-safe: re-importing the same pages adds no duplicate observations" do
