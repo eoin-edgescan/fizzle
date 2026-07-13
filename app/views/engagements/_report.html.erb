@@ -1,0 +1,12 @@
+<div id="report">
+  <% if engagement.report_html.present? %>
+    <div class="card report">
+      <div class="report-md"><%= rendered_report(engagement.report_html) %></div>
+      <% if engagement.report_pdf_path.present? && File.exist?(engagement.report_pdf_path) %>
+        <p><%= link_to "Download PDF", report_engagement_path(engagement), class: "btn" %></p>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="hint">The finalise agent will compose the report here when the run completes.</p>
+  <% end %>
+</div>

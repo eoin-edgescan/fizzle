@@ -14,7 +14,7 @@ module Ingestion
     module_function
 
     def derive(raw_url)
-      uri = URI.parse(raw_url)
+      uri = safe_parse(raw_url)
       scheme = (uri.scheme || "http").downcase
       authority = authority_for(uri, scheme)
       path = uri.path.to_s.empty? ? "/" : uri.path
@@ -47,6 +47,17 @@ module Ingestion
         route_pattern: "#{authority}#{pattern_segments.join('/')}",
         param_shape: shape.join(";")
       }
+    end
+
+    # Real crawl URLs can contain characters the strict URI parser rejects (an
+    # unencoded space, e.g. ".../Copy of tempfile.php"). Fall back to escaping so
+    # one such URL doesn't blow up the whole import.
+    def safe_parse(raw_url)
+      URI.parse(raw_url)
+    rescue URI::InvalidURIError => e
+      raise e unless raw_url.is_a?(String)
+
+      URI.parse(URI::DEFAULT_PARSER.escape(raw_url))
     end
 
     def authority_for(uri, scheme)

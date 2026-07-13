@@ -1,0 +1,9 @@
+<% content_for :title, "Engagements — Fizzle" %>
+<h1>Engagements</h1>
+<%= link_to "New engagement", new_engagement_path, class: "btn" %>
+<ul class="list">
+  <% @engagements.each do |e| %>
+    <li><%= link_to "##{e.id} · scan #{e.scan_id} · #{e.target}", e %>
+      <span class="badge <%= e.status %>"><%= e.status %></span></li>
+  <% end %>
+</ul>

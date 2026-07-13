@@ -1,0 +1,5 @@
+<%= tag.div id: dom_id(event), class: "event" do %>
+  <span class="tag <%= event.kind %>"><%= event.kind.sub("_", " ") %></span>
+  <span class="name"><%= event.name %></span>
+  <span class="detail"><%= event.detail %></span>
+<% end %>

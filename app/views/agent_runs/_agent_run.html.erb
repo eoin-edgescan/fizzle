@@ -1,0 +1,19 @@
+<%= tag.div id: dom_id(agent_run), class: "card agent" do %>
+  <div class="head">
+    <span class="role"><%= agent_run.role %></span>
+    <span class="muted">· <%= agent_run.name %></span>
+    <span class="badge <%= agent_run.status %>"><%= agent_run.status %></span>
+  </div>
+  <% if agent_run.reasoning.present? %>
+    <div class="section-label">Reasoning</div>
+    <pre class="block"><%= agent_run.reasoning %></pre>
+  <% end %>
+  <% if agent_run.templated_output.present? %>
+    <div class="section-label">Output</div>
+    <pre class="block"><%= agent_run.templated_output %></pre>
+  <% end %>
+  <div class="section-label">MCP · hooks</div>
+  <div class="events" id="<%= "events_#{dom_id(agent_run)}" %>">
+    <%= render agent_run.events.order(:id) %>
+  </div>
+<% end %>
