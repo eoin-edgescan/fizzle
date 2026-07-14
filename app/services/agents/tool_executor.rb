@@ -4,16 +4,18 @@ require "json"
 
 module Agents
   # Wires the engagement's tools for one agent: the RAG MCP tools (the only door
-  # to source data) and, when active testing is enabled, the policy-checked
-  # outbound requester. Emits a UI event per call. `producer` tags rag_write.
+  # to source data) and, when active testing is enabled, weasel_request routed
+  # through the Weasel MCP client. Emits a UI event per call. `producer` tags
+  # rag_write.
   class ToolExecutor
     RAG_TOOLS = %w[rag_search rag_get rag_write rag_hydrate].freeze
 
-    def initialize(rag:, producer:, events:, requester: nil)
+    def initialize(rag:, producer:, events:, weasel: nil, scan_id: nil)
       @rag = rag
       @producer = producer
       @events = events
-      @requester = requester
+      @weasel = weasel
+      @scan_id = scan_id
     end
 
     def call(name:, input:, id: nil)
@@ -31,7 +33,7 @@ module Agents
       when "rag_get"    then rag_get(input)
       when "rag_write"  then rag_write(input)
       when "rag_hydrate" then rag_hydrate(input)
-      when "http_request" then http_request(input, id)
+      when "weasel_request" then weasel_request(input)
       else "unknown tool: #{name}"
       end
     end
@@ -48,8 +50,15 @@ module Agents
              { observation_id: { type: "integer" } }, %w[observation_id])
       ]
       if active_testing
-        specs << tool("http_request", "Send a policy-checked HTTP request to the in-scope target.",
-                      { method: { type: "string" }, url: { type: "string" } }, %w[method url])
+        specs << tool("weasel_request",
+                      "Send a live HTTP request through Weasel (auth, cookies, anti-CSRF, throttle). " \
+                      "Persists a citable Request/Response; only in-scope hosts are allowed.",
+                      { method: { type: "string" }, url: { type: "string" },
+                        headers: { type: "array", items: {
+                          type: "object", properties: { name: { type: "string" }, value: { type: "string" } }
+                        } },
+                        body: { type: "string" } },
+                      %w[method url])
       end
       specs
     end
@@ -84,18 +93,19 @@ module Agents
       JSON.generate(@rag.hydrate(input["observation_id"]))
     end
 
-    def http_request(input, id)
-      unless @requester
-        emit("http_request", "http_request blocked (active testing disabled)")
+    def weasel_request(input)
+      unless @weasel
+        emit("weasel_request", "weasel_request blocked (active testing disabled)")
         return JSON.generate(blocked: true, reason: "active_testing_disabled")
       end
-      result = @requester.request(method: input["method"], url: input["url"], source_id: "areq-#{id}")
-      emit("http_request", "http_request #{input['method']} #{input['url']} -> #{result[:blocked] ? "blocked" : result[:status]}")
+      result = @weasel.request(scan_id: @scan_id, method: input["method"], url: input["url"],
+                               headers: input["headers"] || [], body: input["body"])
+      emit("weasel_request", "#{input['method']} #{input['url']} -> #{result['status'] || result['error']}")
       JSON.generate(result)
     end
 
     def emit(name, detail)
-      kind = name.start_with?("rag_") ? "mcp_call" : "hook_fire"
+      kind = name.start_with?("rag_") || name == "weasel_request" ? "mcp_call" : "hook_fire"
       @events.call(kind: kind, name: name, detail: detail)
     end
   end

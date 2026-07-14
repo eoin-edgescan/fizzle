@@ -18,6 +18,18 @@ RSpec.describe Agents::ToolExecutor do
                         events: ->(kind:, name:, detail:) { events << [kind, name] })
   end
 
+  # Fake weasel client: records calls, returns a canned payload.
+  let(:weasel_calls) { [] }
+  let(:weasel) do
+    calls = weasel_calls
+    Object.new.tap do |w|
+      w.define_singleton_method(:request) do |scan_id:, method:, url:, headers: [], body: nil, max_body_bytes: 8192|
+        calls << { scan_id: scan_id, method: method, url: url }
+        { "status" => 200, "request_id" => 9, "response_id" => 10 }
+      end
+    end
+  end
+
   it "writes a finding through rag_write and emits an event" do
     out = executor.call(name: "rag_write", input: { "kind" => "finding", "body" => "IDOR" }, id: "1")
 
@@ -33,11 +45,26 @@ RSpec.describe Agents::ToolExecutor do
     expect(JSON.parse(out).map { |r| r["entity"] }).to include("record")
   end
 
-  it "reports blocked when http_request has no requester" do
-    out = executor.call(name: "http_request", input: { "method" => "GET", "url" => "http://t/" }, id: "3")
+  it "sends weasel_request through the client, binding the engagement scan_id" do
+    executor = described_class.new(rag: rag, producer: "recon", scan_id: "scan-77", weasel: weasel,
+                                   events: ->(kind:, name:, detail:) { events << [kind, name] })
+    out = executor.call(name: "weasel_request", input: { "method" => "GET", "url" => "http://t/users/1" }, id: "1")
 
+    expect(JSON.parse(out)).to include("request_id" => 9)
+    expect(weasel_calls.first).to include(scan_id: "scan-77", url: "http://t/users/1")
+    expect(events).to include(["mcp_call", "weasel_request"])
+  end
+
+  it "reports blocked when weasel_request has no client (active testing disabled)" do
+    out = executor.call(name: "weasel_request", input: { "method" => "GET", "url" => "http://t/" }, id: "3")
     expect(JSON.parse(out)).to include("blocked" => true)
-    expect(events).to include(["hook_fire", "http_request"])
+  end
+
+  it "advertises weasel_request in the tool schema only when active testing is on" do
+    on = described_class.tool_specs(active_testing: true).map { |t| t[:name] }
+    off = described_class.tool_specs(active_testing: false).map { |t| t[:name] }
+    expect(on).to include("weasel_request")
+    expect(off).not_to include("weasel_request")
   end
 
   it "returns a recoverable error string when a tool call fails instead of raising" do
