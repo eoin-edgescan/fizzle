@@ -24,4 +24,19 @@ RSpec.describe Llm::Client do
     expect(response.thinking).to eq("hmm")
     expect(response.tool_calls).to eq([{ id: "t1", name: "rag_search", input: { "query" => "idor" } }])
   end
+
+  it "sends the configured max_tokens (default 16000)" do
+    raw = Raw.new(stop_reason: "end_turn", content: [Block.new(type: :text, text: "hi")])
+    expect(messages).to receive(:create).with(hash_including(max_tokens: 16_000)).and_return(raw)
+
+    described_class.new(anthropic: anthropic).respond(system: nil, messages: [], tools: [])
+  end
+
+  it "logs a warning when a turn is truncated at max_tokens" do
+    raw = Raw.new(stop_reason: "max_tokens", content: [Block.new(type: :text, text: "truncated")])
+    allow(messages).to receive(:create).and_return(raw)
+    expect(Rails.logger).to receive(:warn).with(/max_tokens/)
+
+    described_class.new(anthropic: anthropic).respond(system: nil, messages: [], tools: [])
+  end
 end
