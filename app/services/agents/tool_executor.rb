@@ -19,7 +19,7 @@ module Agents
     end
 
     def call(name:, input:, id: nil)
-      dispatch(name, input.transform_keys(&:to_s), id)
+      dispatch(name, input.transform_keys(&:to_s))
     rescue StandardError => e
       # A malformed tool call must not abort the engagement — return the error to
       # the model as a tool result so the agent can correct and retry.
@@ -27,7 +27,7 @@ module Agents
       "error: #{e.message}"
     end
 
-    def dispatch(name, input, id)
+    def dispatch(name, input)
       case name.to_s
       when "rag_search" then rag_search(input)
       when "rag_get"    then rag_get(input)

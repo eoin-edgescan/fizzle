@@ -45,7 +45,16 @@ module Mcp
                                  "Content-Type" => "application/json",
                                  "Authorization" => "Bearer #{@token}")
       post.body = json
-      http.request(post).body
+      raw_body_or_raise(http.request(post))
+    end
+
+    # Extracted so the non-2xx path can be exercised without a real socket: a
+    # test can hand this a bare Net::HTTPResponse built without a connection.
+    def raw_body_or_raise(response)
+      return response.body if response.is_a?(Net::HTTPSuccess)
+
+      snippet = response.body.to_s[0, 200]
+      raise "Weasel MCP HTTP #{response.code}: #{snippet.empty? ? response.message : snippet}"
     end
   end
 end
