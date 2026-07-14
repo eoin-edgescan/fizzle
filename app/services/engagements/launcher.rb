@@ -5,6 +5,7 @@ require "rag/engagement_store"
 require "ingestion/scope_policy"
 require "ingestion/edgescan_seeder"
 require "ingestion/weasel_importer"
+require "mcp/weasel_client"
 
 module Engagements
   # Kicks off an engagement (its own RAG file, real collaborators) on a background
@@ -29,18 +30,26 @@ module Engagements
       store.create_engagement(scan_id: engagement.scan_id)
       scope = Ingestion::ScopePolicy.new(prefixes: [engagement.target])
       base_url = ENV.fetch("WEASEL_BASE_URL")
-      # `requester:` is intentionally omitted in this slice: agent active testing
-      # (the lib/http outbound guard + requester) is deferred to the production-ports
-      # plan. Recon therefore reasons over the ingested snapshot only, and the
-      # http_request tool is not offered. Wire a Http::Requester here to enable it.
+      weasel = weasel_mcp_client
       Runner.new(
         engagement: engagement, llm: Llm::Client.new, store: store, scope_policy: scope,
+        weasel: weasel,
         seeder: Ingestion::EdgescanSeeder.new(store: store, client: edgescan_client, scope_policy: scope),
         importer: Ingestion::WeaselImporter.new(
           store: store, scope_policy: scope,
           pages: Weasel::ExportPages.new(base_url: base_url, scan_id: engagement.scan_id)
         )
       )
+    end
+
+    # The Weasel MCP client for active testing. Nil (active testing off) unless both
+    # env vars are set, so an unconfigured environment degrades to snapshot-only recon.
+    def self.weasel_mcp_client
+      url = ENV["WEASEL_MCP_URL"]
+      token = ENV["WEASEL_MCP_TOKEN"]
+      return nil if url.to_s.empty? || token.to_s.empty?
+
+      Mcp::WeaselClient.new(base_url: url, token: token)
     end
 
     # Edgescan seed source; a no-op client until the edge-cli MCP wrapper lands (Plan 7).

@@ -6,14 +6,14 @@ module Engagements
   # and an Event per tool call. All collaborators are injected so the flow is
   # tested without the network or a real key.
   class Runner
-    def initialize(engagement:, llm:, store:, seeder:, importer:, scope_policy:, requester: nil)
+    def initialize(engagement:, llm:, store:, seeder:, importer:, scope_policy:, weasel: nil)
       @engagement = engagement
       @llm = llm
       @store = store
       @seeder = seeder
       @importer = importer
       @scope = scope_policy
-      @requester = requester
+      @weasel = weasel
       @rag = Mcp::RagAgentClient.new(Mcp::RagServer.build(@store))
     end
 
@@ -21,7 +21,7 @@ module Engagements
       @engagement.update!(status: "running")
       ingest
       run_agent("planner", :planner, active_testing: false)
-      run_agent("recon", :recon, active_testing: !@requester.nil?)
+      run_agent("recon", :recon, active_testing: !@weasel.nil?)
       report = run_agent("finalise", :finalise, active_testing: false)
       @engagement.update!(status: "completed", report_html: report.text)
       generate_pdf(report.text)
@@ -43,7 +43,8 @@ module Engagements
       rendered = Agents::Templates.render(template, target: @engagement.target, objective: @engagement.objective.to_s)
       run = create_run(role)
       executor = Agents::ToolExecutor.new(rag: @rag, producer: role, events: event_sink(run),
-                                          requester: active_testing ? @requester : nil)
+                                          weasel: active_testing ? @weasel : nil,
+                                          scan_id: @engagement.scan_id)
       result = Agents::Runner.new(llm: @llm, tool_executor: executor)
                              .run(system: rendered[:system], user_prompt: rendered[:user],
                                   tools: Agents::ToolExecutor.tool_specs(active_testing: active_testing))

@@ -52,4 +52,21 @@ RSpec.describe Engagements::Runner do
   ensure
     FileUtils.rm_f(engagement.reload.report_pdf_path) if engagement.reload.report_pdf_path
   end
+
+  it "runs recon with active testing and binds scan_id when a weasel client is present" do
+    seeder = double(seed: :seeded)
+    importer = double(import_available: 1)
+    weasel = instance_double("Mcp::WeaselClient")
+    captured = nil
+    allow(Agents::ToolExecutor).to receive(:new).and_wrap_original do |orig, **kwargs|
+      captured = kwargs if kwargs[:producer] == "recon"
+      orig.call(**kwargs)
+    end
+
+    described_class.new(engagement: engagement, llm: llm, store: store, seeder: seeder,
+                        importer: importer, scope_policy: scope, weasel: weasel).call
+
+    expect(captured[:weasel]).to eq(weasel)
+    expect(captured[:scan_id]).to eq(engagement.scan_id)
+  end
 end

@@ -26,7 +26,9 @@ module Agents
           Objective: {{objective}}
 
           Investigate the mapped surface for this engagement. Cite the observations you reason over.
-          When you identify a likely issue, record it with rag_write (kind: "finding").
+          When active testing is available, confirm a hypothesis by sending a real request with
+          weasel_request (it replays through the authenticated session) and cite the returned
+          request_id. When you identify a likely issue, record it with rag_write (kind: "finding").
         PROMPT
       },
       finalise: {
