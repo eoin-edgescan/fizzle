@@ -5,17 +5,26 @@ require "anthropic"
 module Llm
   # Thin adapter over the anthropic SDK. Opus 4.8, adaptive summarized thinking so
   # each agent's reasoning can surface later. Auth via ANTHROPIC_API_KEY.
+  #
+  # Uses the streaming API with a bounded request timeout. A non-streaming call at
+  # this max_tokens can hang indefinitely: the SDK derives its non-streaming timeout
+  # from a per-model token table that has no entry for claude-opus-4-8, so the guard
+  # that would otherwise force streaming never fires — a stalled turn then wedges the
+  # engagement's background thread forever. Streaming keeps the connection active and
+  # lets an idle stall trip the timeout, so a stuck turn fails fast (the Launcher
+  # rescue marks the engagement failed) instead of hanging.
   class Client
     MODEL = :"claude-opus-4-8"
+    REQUEST_TIMEOUT = 300 # seconds; idle/read cap so a stalled turn can't hang the engagement
 
-    def initialize(anthropic: Anthropic::Client.new, model: MODEL, max_tokens: 16_000)
+    def initialize(anthropic: Anthropic::Client.new(timeout: REQUEST_TIMEOUT), model: MODEL, max_tokens: 16_000)
       @anthropic = anthropic
       @model = model
       @max_tokens = max_tokens
     end
 
     def respond(system:, messages:, tools: [])
-      raw = @anthropic.messages.create(**request(system, messages, tools))
+      raw = @anthropic.messages.stream(**request(system, messages, tools)).accumulated_message
       if raw.stop_reason.to_s == "max_tokens"
         Rails.logger.warn("[fizzle] LLM turn truncated at max_tokens (#{@max_tokens}); output may be incomplete")
       end
