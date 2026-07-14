@@ -26,6 +26,9 @@ module Engagements
       @engagement.update!(status: "completed", report_html: report.text)
       generate_pdf(report.text)
       @engagement
+    rescue Agents::Runner::Cancelled
+      cancel!
+      @engagement
     rescue StandardError
       @engagement.update!(status: "failed")
       raise
@@ -45,11 +48,27 @@ module Engagements
       executor = Agents::ToolExecutor.new(rag: @rag, producer: role, events: event_sink(run),
                                           weasel: active_testing ? @weasel : nil,
                                           scan_id: @engagement.scan_id)
-      result = Agents::Runner.new(llm: @llm, tool_executor: executor)
+      result = Agents::Runner.new(llm: @llm, tool_executor: executor, cancelled: method(:cancel_requested?))
                              .run(system: rendered[:system], user_prompt: rendered[:user],
                                   tools: Agents::ToolExecutor.tool_specs(active_testing: active_testing))
       complete_run(run, result)
       result
+    end
+
+    # A stop is requested by flipping the engagement to `cancelling` (via the
+    # controller). Checked fresh from the DB at each agent turn, so a click lands
+    # even though the conductor holds the engagement on a background thread.
+    def cancel_requested?
+      Engagement.where(id: @engagement.id).pick(:status) == "cancelling"
+    end
+
+    # Halt cleanly: mark any in-flight agent run and the engagement cancelled,
+    # preserving the partial runs/events already recorded.
+    def cancel!
+      @engagement.agent_runs.where(status: "running")
+                 .find_each { |run| run.update!(status: "cancelled", finished_at: Time.current) }
+      @engagement.update!(status: "cancelled")
+      record_event(kind: "agent", name: "cancelled", detail: "engagement stopped by user", agent_run: nil)
     end
 
     # A PDF hiccup must never lose the report or fail the engagement.

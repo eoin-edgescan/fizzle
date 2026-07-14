@@ -1,7 +1,10 @@
 Rails.application.routes.draw do
   root "engagements#new"
   resources :engagements, only: %i[index new create show] do
-    member { get :report }
+    member do
+      get :report
+      post :cancel
+    end
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

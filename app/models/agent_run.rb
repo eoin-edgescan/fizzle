@@ -8,7 +8,8 @@ class AgentRun < ApplicationRecord
 
   validates :role, :name, presence: true
 
-  enum :status, { pending: "pending", running: "running", completed: "completed", failed: "failed" },
+  enum :status, { pending: "pending", running: "running", completed: "completed", failed: "failed",
+                  cancelled: "cancelled" },
        default: "pending"
 
   after_create_commit lambda {

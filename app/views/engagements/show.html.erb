@@ -7,6 +7,8 @@
 <p class="sub"><strong>Target:</strong> <%= @engagement.target %> · scan <%= @engagement.scan_id %>
   · <%= @engagement.objective %></p>
 
+<%= render "engagements/controls", engagement: @engagement %>
+
 <h2>Agents</h2>
 <div id="agent_runs"><%= render @engagement.agent_runs.order(:id) %></div>
 

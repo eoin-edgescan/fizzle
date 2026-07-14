@@ -53,6 +53,29 @@ RSpec.describe Engagements::Runner do
     FileUtils.rm_f(engagement.reload.report_pdf_path) if engagement.reload.report_pdf_path
   end
 
+  it "stops and marks the engagement cancelled when a stop is requested mid-run" do
+    seeder = double(seed: :seeded)
+    importer = double(import_available: 1)
+    eng = engagement
+    turn = 0
+    stopping_llm = Object.new
+    stopping_llm.define_singleton_method(:respond) do |system:, messages:, tools:|
+      turn += 1
+      Engagement.where(id: eng.id).update_all(status: "cancelling") if turn == 1 # user clicks Stop mid-planner
+      Struct.new(:text, :thinking, :tool_calls, :assistant_message_param, keyword_init: true)
+            .new(text: "", thinking: "", assistant_message_param: { role: "assistant", content: [] },
+                 tool_calls: [{ id: "c#{turn}", name: "noop", input: {} }])
+    end
+
+    described_class.new(engagement: eng, llm: stopping_llm, store: store,
+                        seeder: seeder, importer: importer, scope_policy: scope).call
+
+    expect(eng.reload.status).to eq("cancelled")
+    expect(eng.agent_runs.pluck(:role)).to eq(["planner"]) # recon/finalise never ran
+    expect(eng.agent_runs.where(status: "cancelled")).to be_present
+    expect(eng.events.where(name: "cancelled")).to be_present
+  end
+
   it "runs recon with active testing and binds scan_id when a weasel client is present" do
     seeder = double(seed: :seeded)
     importer = double(import_available: 1)

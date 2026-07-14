@@ -21,6 +21,9 @@ body { margin:0; font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif; color:v
 .sub, .muted, .hint { color:var(--muted); }
 .badge { font-size:12px; padding:2px 8px; border-radius:999px; background:var(--line); }
 .badge.running { background:#fff3cd; } .badge.completed { background:#d4f7dc; } .badge.failed { background:#ffd7d5; }
+.badge.cancelling { background:#ffe8cc; } .badge.cancelled { background:#e2e3e5; }
+.controls { margin:10px 0; }
+.btn.stop { background:#c0392b; }
 .section-label { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-top:10px; }
 .block { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px; white-space:pre-wrap; overflow-x:auto; }
 .event { display:flex; gap:8px; padding:3px 0; font-size:13px; }

@@ -23,6 +23,14 @@ class EngagementsController < ApplicationController
     @engagement = Engagement.find(params[:id])
   end
 
+  # Request a graceful stop. The running background thread sees the `cancelling`
+  # status at its next agent turn and halts, marking the engagement `cancelled`.
+  def cancel
+    engagement = Engagement.find(params[:id])
+    engagement.update!(status: "cancelling") if engagement.running?
+    redirect_to engagement
+  end
+
   def report
     engagement = Engagement.find(params[:id])
     if engagement.report_pdf_path.present? && File.exist?(engagement.report_pdf_path)

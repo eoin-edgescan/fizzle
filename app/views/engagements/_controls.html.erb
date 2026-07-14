@@ -1,0 +1,8 @@
+<div id="engagement_controls" class="controls">
+  <% if engagement.running? %>
+    <%= button_to "Stop engagement", cancel_engagement_path(engagement), method: :post,
+                  class: "btn stop", data: { turbo_confirm: "Stop this engagement?" } %>
+  <% elsif engagement.cancelling? %>
+    <span class="muted">Stopping…</span>
+  <% end %>
+</div>
