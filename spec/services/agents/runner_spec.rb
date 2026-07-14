@@ -24,3 +24,21 @@ RSpec.describe Agents::Runner do
     expect(calls).to eq([["rag_search", { "query" => "x" }, "c1"]])
   end
 end
+
+RSpec.describe Agents::Runner, "turn budget" do
+  it "defaults to a 30-turn budget" do
+    calls = 0
+    llm = Object.new
+    llm.define_singleton_method(:respond) do |system:, messages:, tools:|
+      calls += 1
+      Struct.new(:text, :thinking, :tool_calls, :assistant_message_param, keyword_init: true)
+        .new(text: "", thinking: "", assistant_message_param: { role: "assistant", content: [] },
+             tool_calls: [{ id: "c#{calls}", name: "noop", input: {} }])
+    end
+    executor = ->(name:, input:, id:) { "ok" }
+
+    described_class.new(llm: llm, tool_executor: executor).run(system: "s", user_prompt: "u", tools: [])
+
+    expect(calls).to eq(30)
+  end
+end

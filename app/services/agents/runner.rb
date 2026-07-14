@@ -7,7 +7,7 @@ module Agents
   class Runner
     Result = Data.define(:text, :thinking)
 
-    def initialize(llm:, tool_executor:, max_turns: 8)
+    def initialize(llm:, tool_executor:, max_turns: 30)
       @llm = llm
       @tool_executor = tool_executor
       @max_turns = max_turns
