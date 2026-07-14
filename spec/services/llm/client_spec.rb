@@ -46,6 +46,33 @@ RSpec.describe Llm::Client do
     described_class.new(anthropic: anthropic).respond(system: nil, messages: [], tools: [])
   end
 
+  it "parses a streamed tool_use whose input arrives as a raw JSON string" do
+    raw = Raw.new(stop_reason: "tool_use", content: [
+      Block.new(type: :tool_use, id: "t2", name: :rag_search, input: '{"query":"idor"}')
+    ])
+    allow(messages).to receive(:stream).and_return(stream_yielding(raw))
+
+    response = described_class.new(anthropic: anthropic).respond(system: nil, messages: [], tools: [])
+
+    expect(response.tool_calls).to eq([{ id: "t2", name: "rag_search", input: { "query" => "idor" } }])
+  end
+
+  it "round-trips the assistant tool_use with a Hash input (not the raw JSON string), preserving other blocks" do
+    raw = Raw.new(stop_reason: "tool_use", content: [
+      Block.new(type: :thinking, thinking: "reasoning"),
+      Block.new(type: :tool_use, id: "t3", name: :rag_search, input: '{"query":"idor"}')
+    ])
+    allow(messages).to receive(:stream).and_return(stream_yielding(raw))
+
+    content = described_class.new(anthropic: anthropic)
+              .respond(system: nil, messages: [], tools: []).assistant_message_param[:content]
+
+    tool_block = content.find { |b| b.is_a?(Hash) && b[:type] == "tool_use" }
+    expect(tool_block[:input]).to eq({ "query" => "idor" })
+    # non-tool blocks pass through untouched so thinking signatures survive the round-trip
+    expect(content).to include(have_attributes(type: :thinking))
+  end
+
   it "builds the default anthropic client with a bounded request timeout so a stalled turn can't hang" do
     fake = instance_double(Anthropic::Client)
     expect(Anthropic::Client).to receive(:new)

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "anthropic"
+require "json"
 
 module Llm
   # Thin adapter over the anthropic SDK. Opus 4.8, adaptive summarized thinking so
@@ -30,7 +31,7 @@ module Llm
       end
       Response.new(
         text: text_from(raw), tool_calls: tool_calls_from(raw),
-        assistant_message_param: { role: "assistant", content: raw.content },
+        assistant_message_param: { role: "assistant", content: assistant_content(raw) },
         stop_reason: raw.stop_reason, thinking: thinking_from(raw)
       )
     end
@@ -55,7 +56,32 @@ module Llm
 
     def tool_calls_from(raw)
       raw.content.select { |b| b.type == :tool_use }.map do |b|
-        { id: b.id, name: b.name.to_s, input: b.input }
+        { id: b.id, name: b.name.to_s, input: parsed_input(b) }
+      end
+    end
+
+    # A streamed tool_use block exposes its input as the raw accumulated JSON
+    # string (the parsed value lives on .parsed only when the tool was registered
+    # with the stream helper). Normalise to a Hash so tool dispatch and the
+    # assistant round-trip both get an object, matching the non-streaming shape.
+    def parsed_input(block)
+      raw = block.input
+      return raw if raw.is_a?(Hash)
+      return {} unless raw.is_a?(String) && !raw.strip.empty?
+
+      JSON.parse(raw)
+    rescue JSON::ParserError
+      {}
+    end
+
+    # Preserve every block (so thinking signatures survive the round-trip) but
+    # rebuild tool_use blocks with a Hash input, so the next request serialises
+    # the tool input as a JSON object rather than the raw string.
+    def assistant_content(raw)
+      raw.content.map do |b|
+        next b unless b.type == :tool_use
+
+        { type: "tool_use", id: b.id, name: b.name.to_s, input: parsed_input(b) }
       end
     end
   end
