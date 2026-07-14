@@ -39,4 +39,17 @@ RSpec.describe Agents::ToolExecutor do
     expect(JSON.parse(out)).to include("blocked" => true)
     expect(events).to include(["hook_fire", "http_request"])
   end
+
+  it "returns a recoverable error string when a tool call fails instead of raising" do
+    out = executor.call(name: "rag_write", input: { "kind" => "bogus", "body" => "x" }, id: "4")
+
+    expect(out).to match(/error/i)
+    expect(out).to include("bogus")
+  end
+
+  it "advertises the valid rag_write kinds in the tool schema" do
+    spec = described_class.tool_specs(active_testing: false).find { |t| t[:name] == "rag_write" }
+
+    expect(spec[:input_schema][:properties][:kind][:enum]).to include("finding", "plan")
+  end
 end

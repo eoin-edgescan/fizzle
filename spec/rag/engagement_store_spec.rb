@@ -126,6 +126,12 @@ RSpec.describe Rag::EngagementStore, "records and citations" do
     expect { store.write_record(kind: "guess", producer: "x", body: "y") }
       .to raise_error(ArgumentError)
   end
+
+  it "accepts a plan record (the planner records its plan)" do
+    id = store.write_record(kind: "plan", producer: "planner", body: "the test plan")
+
+    expect(store.get_record(id)).to include(kind: "plan")
+  end
 end
 
 RSpec.describe Rag::EngagementStore, "search" do

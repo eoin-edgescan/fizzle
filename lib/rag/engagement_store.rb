@@ -13,7 +13,7 @@ module Rag
   # (citation, finding_link), never embedded JSON.
   class EngagementStore
     SCHEMA_VERSION = 1
-    RECORD_KINDS = %w[hypothesis reasoning finding summary].freeze
+    RECORD_KINDS = %w[hypothesis reasoning finding summary plan].freeze
     EngagementExists = Class.new(StandardError)
 
     def initialize(path = ":memory:")

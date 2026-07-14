@@ -17,7 +17,15 @@ module Agents
     end
 
     def call(name:, input:, id: nil)
-      input = input.transform_keys(&:to_s)
+      dispatch(name, input.transform_keys(&:to_s), id)
+    rescue StandardError => e
+      # A malformed tool call must not abort the engagement — return the error to
+      # the model as a tool result so the agent can correct and retry.
+      emit("tool_error", "#{name} failed: #{e.message}")
+      "error: #{e.message}"
+    end
+
+    def dispatch(name, input, id)
       case name.to_s
       when "rag_search" then rag_search(input)
       when "rag_get"    then rag_get(input)
@@ -32,8 +40,9 @@ module Agents
       specs = [
         tool("rag_search", "FTS5 search the engagement RAG.", { query: { type: "string" } }, %w[query]),
         tool("rag_get", "Fetch an observation or record.", { entity: { type: "string" }, id: { type: "integer" } }, %w[entity id]),
-        tool("rag_write", "Store a hypothesis/reasoning/finding/summary; returns its id.",
-             { kind: { type: "string" }, body: { type: "string" },
+        tool("rag_write", "Store an agent record; returns its id.",
+             { kind: { type: "string", enum: Rag::EngagementStore::RECORD_KINDS },
+               body: { type: "string" },
                cites_observations: { type: "array", items: { type: "integer" } } }, %w[kind body]),
         tool("rag_hydrate", "Fetch an observation's omitted body from Weasel.",
              { observation_id: { type: "integer" } }, %w[observation_id])
