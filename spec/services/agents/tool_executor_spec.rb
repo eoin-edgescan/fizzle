@@ -67,6 +67,32 @@ RSpec.describe Agents::ToolExecutor do
     expect(off).not_to include("weasel_request")
   end
 
+  it "reports a vulnerability through the weasel client, binding scan_id" do
+    calls = []
+    weasel = Object.new.tap do |w|
+      w.define_singleton_method(:report_vulnerability) do |scan_id:, title:, detail:, request_ids:, finding_key: nil|
+        calls << { scan_id: scan_id, title: title, request_ids: request_ids }
+        { "vulnerability_id" => 12, "deduped" => false }
+      end
+    end
+    executor = described_class.new(rag: rag, producer: "recon", scan_id: "scan-9", weasel: weasel,
+                                   events: ->(kind:, name:, detail:) { events << [kind, name] })
+
+    out = executor.call(name: "weasel_report_vulnerability",
+                        input: { "title" => "IDOR", "detail" => "d", "request_ids" => [5] }, id: "1")
+
+    expect(JSON.parse(out)).to include("vulnerability_id" => 12)
+    expect(calls.first).to include(scan_id: "scan-9", request_ids: [5])
+    expect(events).to include(["mcp_call", "weasel_report_vulnerability"])
+  end
+
+  it "offers weasel_report_vulnerability only under active testing" do
+    on = described_class.tool_specs(active_testing: true).map { |t| t[:name] }
+    off = described_class.tool_specs(active_testing: false).map { |t| t[:name] }
+    expect(on).to include("weasel_report_vulnerability")
+    expect(off).not_to include("weasel_report_vulnerability")
+  end
+
   it "returns a recoverable error string when a tool call fails instead of raising" do
     out = executor.call(name: "rag_write", input: { "kind" => "bogus", "body" => "x" }, id: "4")
 

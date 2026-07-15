@@ -34,6 +34,7 @@ module Agents
       when "rag_write"  then rag_write(input)
       when "rag_hydrate" then rag_hydrate(input)
       when "weasel_request" then weasel_request(input)
+      when "weasel_report_vulnerability" then weasel_report_vulnerability(input)
       else "unknown tool: #{name}"
       end
     end
@@ -59,6 +60,12 @@ module Agents
                         } },
                         body: { type: "string" } },
                       %w[method url])
+        specs << tool("weasel_report_vulnerability",
+                      "Record a CONFIRMED finding as a Weasel vulnerability. Requires request_ids " \
+                      "from weasel_request as evidence; put suggested severity in the detail.",
+                      { title: { type: "string" }, detail: { type: "string" },
+                        request_ids: { type: "array", items: { type: "integer" } } },
+                      %w[title detail request_ids])
       end
       specs
     end
@@ -104,8 +111,19 @@ module Agents
       JSON.generate(result)
     end
 
+    def weasel_report_vulnerability(input)
+      unless @weasel
+        emit("weasel_report_vulnerability", "blocked (active testing disabled)")
+        return JSON.generate(blocked: true, reason: "active_testing_disabled")
+      end
+      result = @weasel.report_vulnerability(scan_id: @scan_id, title: input["title"], detail: input["detail"],
+                                            request_ids: input["request_ids"] || [])
+      emit("weasel_report_vulnerability", "#{input['title']} -> #{result['vulnerability_id'] || result['error']}")
+      JSON.generate(result)
+    end
+
     def emit(name, detail)
-      kind = name.start_with?("rag_") || name == "weasel_request" ? "mcp_call" : "hook_fire"
+      kind = name.start_with?("rag_") || name.start_with?("weasel_") ? "mcp_call" : "hook_fire"
       @events.call(kind: kind, name: name, detail: detail)
     end
   end

@@ -29,6 +29,9 @@ module Agents
           When active testing is available, confirm a hypothesis by sending a real request with
           weasel_request (it replays through the authenticated session) and cite the returned
           request_id. When you identify a likely issue, record it with rag_write (kind: "finding").
+
+          When you CONFIRM an issue with a live request, record it as a Weasel vulnerability with
+          weasel_report_vulnerability, citing the request_id(s) from weasel_request as evidence.
         PROMPT
       },
       finalise: {
