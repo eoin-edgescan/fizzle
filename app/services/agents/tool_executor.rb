@@ -115,7 +115,7 @@ module Agents
 
     def weasel_report_vulnerability(input)
       unless @weasel
-        emit("weasel_report_vulnerability", "blocked (active testing disabled)")
+        emit("weasel_report_vulnerability", "weasel_report_vulnerability blocked (active testing disabled)")
         return JSON.generate(blocked: true, reason: "active_testing_disabled")
       end
       result = @weasel.report_vulnerability(

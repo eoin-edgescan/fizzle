@@ -195,6 +195,14 @@ RSpec.describe Rag::EngagementStore, "source findings and links" do
     expect(store.finding_links(record)).to eq([{ weasel_vulnerability_id: "v-9", external_finding_id: nil }])
   end
 
+  it "is idempotent: re-linking the same record and vulnerability does not duplicate" do
+    record = store.write_record(kind: "finding", producer: "agent", body: "confirmed IDOR")
+    store.link_finding(record_id: record, weasel_vulnerability_id: "v-9")
+    store.link_finding(record_id: record, weasel_vulnerability_id: "v-9")
+
+    expect(store.finding_links(record)).to eq([{ weasel_vulnerability_id: "v-9", external_finding_id: nil }])
+  end
+
   it "requires exactly one link target" do
     record = store.write_record(kind: "finding", producer: "agent", body: "x")
 

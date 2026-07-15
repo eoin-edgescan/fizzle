@@ -257,6 +257,15 @@ module Rag
       present = [weasel_vulnerability_id, external_finding_id].compact
       raise ArgumentError, "exactly one link target required" unless present.size == 1
 
+      # Idempotent: re-reporting the same finding must not accumulate duplicate
+      # link rows. Compare on string form (weasel_vulnerability_id is a TEXT column).
+      existing = @db.get_first_value(
+        "SELECT id FROM finding_link WHERE record_id = ? AND " \
+        "IFNULL(weasel_vulnerability_id, '') = ? AND IFNULL(external_finding_id, '') = ?",
+        [record_id, weasel_vulnerability_id.to_s, external_finding_id.to_s]
+      )
+      return existing if existing
+
       @db.execute(
         "INSERT INTO finding_link (record_id, weasel_vulnerability_id, external_finding_id) VALUES (?, ?, ?)",
         [record_id, weasel_vulnerability_id, external_finding_id]
