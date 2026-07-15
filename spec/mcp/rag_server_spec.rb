@@ -43,4 +43,15 @@ RSpec.describe Mcp::RagServer do
 
     expect(result).to include("kind" => "finding", "body" => "confirmed")
   end
+
+  it "links a finding record to a weasel vulnerability" do
+    id = call_tool("rag_write", { kind: "finding", producer: "agent", body: "confirmed" })["id"]
+
+    result = call_tool("rag_link_finding", { record_id: id, weasel_vulnerability_id: 42 })
+
+    expect(result).to eq("ok" => true)
+    # weasel_vulnerability_id is a TEXT column (see engagement_store_spec); SQLite's
+    # TEXT affinity stringifies the bound integer on storage.
+    expect(store.finding_links(id)).to eq([{ weasel_vulnerability_id: "42", external_finding_id: nil }])
+  end
 end

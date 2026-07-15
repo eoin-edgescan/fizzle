@@ -93,6 +93,47 @@ RSpec.describe Agents::ToolExecutor do
     expect(off).not_to include("weasel_report_vulnerability")
   end
 
+  it "links the finding record to its weasel vulnerability after a successful write-back" do
+    link_calls = []
+    rag_spy = Object.new.tap do |r|
+      r.define_singleton_method(:link_finding) do |record_id:, weasel_vulnerability_id:|
+        link_calls << { record_id: record_id, weasel_vulnerability_id: weasel_vulnerability_id }
+      end
+    end
+    weasel = Object.new.tap do |w|
+      w.define_singleton_method(:report_vulnerability) do |scan_id:, title:, detail:, request_ids:, finding_key: nil|
+        { "vulnerability_id" => 42, "deduped" => false }
+      end
+    end
+    executor = described_class.new(rag: rag_spy, producer: "recon", scan_id: "scan-9", weasel: weasel,
+                                   events: ->(kind:, name:, detail:) { events << [kind, name] })
+
+    executor.call(name: "weasel_report_vulnerability",
+                  input: { "title" => "IDOR", "detail" => "d", "request_ids" => [5], "finding_record_id" => 7 },
+                  id: "1")
+
+    expect(link_calls).to eq([{ record_id: 7, weasel_vulnerability_id: 42 }])
+  end
+
+  it "skips linking when no finding_record_id is supplied" do
+    link_calls = []
+    rag_spy = Object.new.tap do |r|
+      r.define_singleton_method(:link_finding) { |**args| link_calls << args }
+    end
+    weasel = Object.new.tap do |w|
+      w.define_singleton_method(:report_vulnerability) do |scan_id:, title:, detail:, request_ids:, finding_key: nil|
+        { "vulnerability_id" => 42, "deduped" => false }
+      end
+    end
+    executor = described_class.new(rag: rag_spy, producer: "recon", scan_id: "scan-9", weasel: weasel,
+                                   events: ->(kind:, name:, detail:) { events << [kind, name] })
+
+    executor.call(name: "weasel_report_vulnerability",
+                  input: { "title" => "IDOR", "detail" => "d", "request_ids" => [5] }, id: "1")
+
+    expect(link_calls).to be_empty
+  end
+
   it "returns a recoverable error string when a tool call fails instead of raising" do
     out = executor.call(name: "rag_write", input: { "kind" => "bogus", "body" => "x" }, id: "4")
 

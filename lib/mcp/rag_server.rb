@@ -113,6 +113,21 @@ module Mcp
         end
       end
 
+      # Internal only — used by ToolExecutor to link a finding record to the
+      # Weasel vulnerability it was written to. Not in DESCRIPTIONS/tool_descriptions
+      # or offered to the agent.
+      server.define_tool(
+        name: "rag_link_finding",
+        description: "Link an agent finding record to the Weasel vulnerability it was written to.",
+        input_schema: {
+          properties: { record_id: { type: "integer" }, weasel_vulnerability_id: { type: "integer" } },
+          required: %w[record_id weasel_vulnerability_id]
+        }
+      ) do |server_context:, **args|
+        store.link_finding(record_id: args[:record_id], weasel_vulnerability_id: args[:weasel_vulnerability_id])
+        text_response.call({ ok: true })
+      end
+
       server
     end
   end

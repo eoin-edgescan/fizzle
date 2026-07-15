@@ -31,6 +31,10 @@ module Mcp
       call("rag_hydrate", observation_id: observation_id)
     end
 
+    def link_finding(record_id:, weasel_vulnerability_id:)
+      call("rag_link_finding", record_id: record_id, weasel_vulnerability_id: weasel_vulnerability_id)
+    end
+
     private
 
     def call(name, arguments)

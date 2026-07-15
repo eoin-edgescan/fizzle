@@ -29,4 +29,14 @@ RSpec.describe Mcp::RagAgentClient do
 
     expect(ids.uniq.size).to eq(10)
   end
+
+  it "links a finding record to a weasel vulnerability" do
+    id = client.write(kind: "finding", producer: "agent", body: "IDOR on /orders/{id}")
+
+    client.link_finding(record_id: id, weasel_vulnerability_id: 42)
+
+    # weasel_vulnerability_id is a TEXT column (see engagement_store_spec); SQLite's
+    # TEXT affinity stringifies the bound integer on storage.
+    expect(store.finding_links(id)).to eq([{ weasel_vulnerability_id: "42", external_finding_id: nil }])
+  end
 end

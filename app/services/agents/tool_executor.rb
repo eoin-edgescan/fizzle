@@ -62,9 +62,11 @@ module Agents
                       %w[method url])
         specs << tool("weasel_report_vulnerability",
                       "Record a CONFIRMED finding as a Weasel vulnerability. Requires request_ids " \
-                      "from weasel_request as evidence; put suggested severity in the detail.",
+                      "from weasel_request as evidence; put suggested severity in the detail. " \
+                      "Pass finding_record_id (from rag_write) to link the RAG record to the vulnerability.",
                       { title: { type: "string" }, detail: { type: "string" },
-                        request_ids: { type: "array", items: { type: "integer" } } },
+                        request_ids: { type: "array", items: { type: "integer" } },
+                        finding_record_id: { type: "integer" } },
                       %w[title detail request_ids])
       end
       specs
@@ -119,6 +121,12 @@ module Agents
       result = @weasel.report_vulnerability(scan_id: @scan_id, title: input["title"], detail: input["detail"],
                                             request_ids: input["request_ids"] || [])
       emit("weasel_report_vulnerability", "#{input['title']} -> #{result['vulnerability_id'] || result['error']}")
+
+      record_id = input["finding_record_id"]
+      if record_id && result["vulnerability_id"]
+        @rag.link_finding(record_id: record_id, weasel_vulnerability_id: result["vulnerability_id"])
+      end
+
       JSON.generate(result)
     end
 
