@@ -24,6 +24,12 @@ module Mcp
              headers: headers, body: body, max_body_bytes: max_body_bytes }.compact)
     end
 
+    def report_vulnerability(scan_id:, title:, detail:, request_ids:, finding_key: nil)
+      call("weasel_report_vulnerability",
+           { scan_id: scan_id, title: title, detail: detail,
+             request_ids: request_ids, finding_key: finding_key }.compact)
+    end
+
     private
 
     def call(name, arguments)

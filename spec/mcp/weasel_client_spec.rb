@@ -43,4 +43,21 @@ RSpec.describe Mcp::WeaselClient do
     expect { client.send(:raw_body_or_raise, response) }
       .to raise_error(/Weasel MCP HTTP 401: bad or rotated token/)
   end
+
+  it "sends a weasel_report_vulnerability tools/call frame and returns the payload" do
+    sent = []
+    http = ->(json) do
+      sent << JSON.parse(json)
+      JSON.generate(jsonrpc: "2.0", id: 1,
+                    result: { content: [{ type: "text", text: JSON.generate(vulnerability_id: 7, deduped: false) }] })
+    end
+    client = described_class.new(base_url: "http://weasel.test/mcp", token: "t", http: http)
+
+    result = client.report_vulnerability(scan_id: "s1", title: "IDOR", detail: "d", request_ids: [3, 4])
+
+    expect(result).to eq("vulnerability_id" => 7, "deduped" => false)
+    frame = sent.first
+    expect(frame.dig("params", "name")).to eq("weasel_report_vulnerability")
+    expect(frame.dig("params", "arguments")).to include("scan_id" => "s1", "request_ids" => [3, 4], "title" => "IDOR")
+  end
 end
