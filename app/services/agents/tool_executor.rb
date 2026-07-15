@@ -118,13 +118,19 @@ module Agents
         emit("weasel_report_vulnerability", "blocked (active testing disabled)")
         return JSON.generate(blocked: true, reason: "active_testing_disabled")
       end
-      result = @weasel.report_vulnerability(scan_id: @scan_id, title: input["title"], detail: input["detail"],
-                                            request_ids: input["request_ids"] || [])
+      result = @weasel.report_vulnerability(
+        scan_id: @scan_id, title: input["title"], detail: input["detail"],
+        request_ids: input["request_ids"] || [], finding_key: input["finding_record_id"]&.to_s
+      )
       emit("weasel_report_vulnerability", "#{input['title']} -> #{result['vulnerability_id'] || result['error']}")
 
       record_id = input["finding_record_id"]
       if record_id && result["vulnerability_id"]
-        @rag.link_finding(record_id: record_id, weasel_vulnerability_id: result["vulnerability_id"])
+        begin
+          @rag.link_finding(record_id: record_id, weasel_vulnerability_id: result["vulnerability_id"])
+        rescue StandardError => e
+          emit("weasel_report_vulnerability", "link to finding ##{record_id} failed: #{e.message}")
+        end
       end
 
       JSON.generate(result)

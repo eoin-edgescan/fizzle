@@ -71,18 +71,22 @@ RSpec.describe Agents::ToolExecutor do
     calls = []
     weasel = Object.new.tap do |w|
       w.define_singleton_method(:report_vulnerability) do |scan_id:, title:, detail:, request_ids:, finding_key: nil|
-        calls << { scan_id: scan_id, title: title, request_ids: request_ids }
+        calls << { scan_id: scan_id, title: title, request_ids: request_ids, finding_key: finding_key }
         { "vulnerability_id" => 12, "deduped" => false }
       end
     end
     executor = described_class.new(rag: rag, producer: "recon", scan_id: "scan-9", weasel: weasel,
                                    events: ->(kind:, name:, detail:) { events << [kind, name] })
+    record_id = JSON.parse(
+      executor.call(name: "rag_write", input: { "kind" => "finding", "body" => "IDOR" }, id: "0")
+    )["id"]
 
     out = executor.call(name: "weasel_report_vulnerability",
-                        input: { "title" => "IDOR", "detail" => "d", "request_ids" => [5] }, id: "1")
+                        input: { "title" => "IDOR", "detail" => "d", "request_ids" => [5],
+                                 "finding_record_id" => record_id }, id: "1")
 
     expect(JSON.parse(out)).to include("vulnerability_id" => 12)
-    expect(calls.first).to include(scan_id: "scan-9", request_ids: [5])
+    expect(calls.first).to include(scan_id: "scan-9", request_ids: [5], finding_key: record_id.to_s)
     expect(events).to include(["mcp_call", "weasel_report_vulnerability"])
   end
 
@@ -132,6 +136,28 @@ RSpec.describe Agents::ToolExecutor do
                   input: { "title" => "IDOR", "detail" => "d", "request_ids" => [5] }, id: "1")
 
     expect(link_calls).to be_empty
+  end
+
+  it "still returns the created vulnerability when linking the finding record fails" do
+    rag_spy = Object.new.tap do |r|
+      r.define_singleton_method(:link_finding) do |record_id:, weasel_vulnerability_id:|
+        raise "boom"
+      end
+    end
+    weasel = Object.new.tap do |w|
+      w.define_singleton_method(:report_vulnerability) do |scan_id:, title:, detail:, request_ids:, finding_key: nil|
+        { "vulnerability_id" => 42, "deduped" => false }
+      end
+    end
+    executor = described_class.new(rag: rag_spy, producer: "recon", scan_id: "scan-9", weasel: weasel,
+                                   events: ->(kind:, name:, detail:) { events << [kind, name] })
+
+    out = executor.call(name: "weasel_report_vulnerability",
+                        input: { "title" => "IDOR", "detail" => "d", "request_ids" => [5],
+                                 "finding_record_id" => 7 }, id: "1")
+
+    expect(JSON.parse(out)).to include("vulnerability_id" => 42)
+    expect(out).not_to match(/\Aerror:/)
   end
 
   it "returns a recoverable error string when a tool call fails instead of raising" do
