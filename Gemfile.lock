@@ -172,7 +172,7 @@ GEM
       net-smtp
     marcel (1.2.1)
     matrix (0.4.3)
-    mcp (0.24.0)
+    mcp (1.1.0)
       json_schemer (>= 2.4)
     mini_magick (5.3.1)
       logger
@@ -429,7 +429,7 @@ DEPENDENCIES
   importmap-rails
   kamal
   matrix (~> 0.4)
-  mcp (~> 0.23)
+  mcp (~> 1.1)
   prawn (~> 2.4)
   propshaft
   puma (>= 5.0)
