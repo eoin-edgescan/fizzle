@@ -57,7 +57,7 @@ group :development do
   gem "web-console"
 end
 
-gem "anthropic", "~> 1.55"
+gem "anthropic", "~> 1.61"
 gem "mcp", "~> 0.23"
 gem "rspec-rails", "~> 8.0", groups: %i[development test]
 
